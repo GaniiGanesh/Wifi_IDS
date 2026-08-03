@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WiFi IDS - Professional Security Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.0/build/global/luxon.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #334155;
+            --bg-accent: #3b82f6;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #475569;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-danger: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo-icon {
+            width: 50px;
+            height: 50px;
+            background: var(--gradient-primary);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+        }
+
+        .logo-text h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .logo-text p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge.connected {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .status-badge.disconnected {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-badge.armed {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .status-badge.disarmed {
+            background: rgba(148, 163, 184, 0.2);
+            color: var(--text-muted);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+
+        /* Main Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-lg);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title i {
+            color: var(--info);
+        }
+
+        .card-subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Stats Cards */
+        .stat-card {
+            grid-column: span 3;
+            text-align: center;
+        }
+
+        .stat-card .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+
+        .stat-card.packets .stat-value { color: var(--info); }
+        .stat-card.deauth .stat-value { color: var(--danger); }
+        .stat-card.beacon .stat-value { color: var(--warning); }
+        .stat-card.probe .stat-value { color: var(--success); }
+
+        /* Chart Container */
+        .chart-container {
+            grid-column: span 8;
+            height: 350px;
+        }
+
+        .chart-container.full {
+            grid-column: span 12;
+        }
+
+        /* Side Panel */
+        .side-panel {
+            grid-column: span 4;
+        }
+
+        /* Alert List */
+        .alert-list {
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .alert-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .alert-list::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+            border-radius: 10px;
+        }
+
+        .alert-list::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 10px;
+        }
+
+        .alert-item {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border-left: 4px solid var(--info);
+            transition: all 0.3s ease;
+        }
+
+        .alert-item:hover {
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .alert-item.deauth {
+            border-left-color: var(--danger);
+        }
+
+        .alert-item.beacon {
+            border-left-color: var(--warning);
+        }
+
+        .alert-item.evil-twin {
+            border-left-color: #8b5cf6;
+        }
+
+        .alert-item.probe {
+            border-left-color: var(--success);
+        }
+
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .alert-type {
+            font-size: 14px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: rgba(59, 130, 246, 0.2);
+            color: var(--info);
+        }
+
+        .alert-item.deauth .alert-type {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .alert-item.beacon .alert-type {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+
+        .alert-item.evil-twin .alert-type {
+            background: rgba(139, 92, 246, 0.2);
+            color: #8b5cf6;
+        }
+
+        .alert-item.probe .alert-type {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .alert-time {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .alert-details {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .alert-details span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 10px;
+            border: none;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--gradient-primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: var(--gradient-danger);
+            color: white;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-outline:hover {
+            background: var(--bg-card);
+        }
+
+        /* Network Info */
+        .network-info {
+            background: var(--gradient-primary);
+            padding: 20px;
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+
+        .network-info h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        .network-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .network-detail {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .network-detail .label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .network-detail .value {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            margin-top: 4px;
+        }
+
+        /* Animations */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .alert-pulse {
+            animation: pulse 0.5s ease;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .stat-card {
+                grid-column: span 6;
+            }
+            .chart-container {
+                grid-column: span 12;
+            }
+            .side-panel {
+                grid-column: span 12;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+            .stat-card {
+                grid-column: span 12;
+            }
+            .controls {
+                flex-direction: column;
+            }
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>WiFi IDS Professional</h1>
+                    <p>Real-time Network Intrusion Detection System</p>
+                </div>
+            </div>
+            <div class="status-bar">
+                <div class="status-badge connected" id="serverStatus">
+                    <i class="fas fa-server"></i>
+                    <span>Server: Connected</span>
+                </div>
+                <div class="status-badge armed" id="systemStatus">
+                    <i class="fas fa-lock"></i>
+                    <span>System: Armed</span>
+                </div>
+                <div class="status-badge" id="networkStatus">
+                    <i class="fas fa-wifi"></i>
+                    <span>Network: Loading...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Grid -->
+        <div class="dashboard-grid">
+            <!-- Stats Cards -->
+            <div class="card stat-card packets">
+                <div class="card-title">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Packets/sec</span>
+                </div>
+                <div class="stat-value" id="statPackets">0</div>
+                <div class="card-subtitle">Live packet rate</div>
+            </div>
+
+            <div class="card stat-card deauth">
+                <div class="card-title">
+                    <i class="fas fa-user-slash"></i>
+                    <span>Deauth Frames</span>
+                </div>
+                <div class="stat-value" id="statDeauth">0</div>
+                <div class="card-subtitle">Last second</div>
+            </div>
+
+            <div class="card stat-card beacon">
+                <div class="card-title">
+                    <i class="fas fa-broadcast-tower"></i>
+                    <span>Beacon Frames</span>
+                </div>
+                <div class="stat-value" id="statBeacon">0</div>
+                <div class="card-subtitle">Last second</div>
+            </div>
+
+            <div class="card stat-card probe">
+                <div class="card-title">
+                    <i class="fas fa-search"></i>
+                    <span>Probe Requests</span>
+                </div>
+                <div class="stat-value" id="statProbe">0</div>
+                <div class="card-subtitle">Last second</div>
+            </div>
+
+            <!-- Main Chart -->
+            <div class="card chart-container full">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">
+                            <i class="fas fa-chart-area"></i>
+                            <span>Network Activity Timeline</span>
+                        </div>
+                        <div class="card-subtitle">Real-time packet monitoring over time</div>
+                    </div>
+                    <div class="controls">
+                        <button class="btn btn-outline" onclick="resetChart()">
+                            <i class="fas fa-redo"></i>
+                            Reset
+                        </button>
+                    </div>
+                </div>
+                <canvas id="activityChart"></canvas>
+            </div>
+
+            <!-- Alerts Panel -->
+            <div class="card side-panel">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">
+                            <i class="fas fa-bell"></i>
+                            <span>Recent Alerts</span>
+                        </div>
+                        <div class="card-subtitle">Live intrusion detection alerts</div>
+                    </div>
+                    <span class="badge" id="alertCount">0</span>
+                </div>
+                <div class="alert-list" id="alertList">
+                    <!-- Alerts will be inserted here -->
+                    <div class="alert-placeholder" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                        <i class="fas fa-check-circle" style="font-size: 48px; margin-bottom: 20px; opacity: 0.5;"></i>
+                        <p>No alerts detected. All systems normal.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Network Info -->
+            <div class="card side-panel">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">
+                            <i class="fas fa-network-wired"></i>
+                            <span>Network Information</span>
+                        </div>
+                        <div class="card-subtitle">Monitored network details</div>
+                    </div>
+                </div>
+                <div class="network-info">
+                    <h3 id="networkName">Loading...</h3>
+                    <div class="network-details">
+                        <div class="network-detail">
+                            <div class="label">Connected Devices</div>
+                            <div class="value" id="deviceCount">0</div>
+                        </div>
+                        <div class="network-detail">
+                            <div class="label">Signal Strength</div>
+                            <div class="value" id="signalStrength">0 dBm</div>
+                        </div>
+                        <div class="network-detail">
+                            <div class="label">Target Beacons</div>
+                            <div class="value" id="targetBeacons">0</div>
+                        </div>
+                        <div class="network-detail">
+                            <div class="label">Last Update</div>
+                            <div class="value" id="lastUpdate">Just now</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="controls">
+                    <button class="btn btn-primary" id="armButton" onclick="toggleArm()">
+                        <i class="fas fa-lock"></i>
+                        <span>Disarm System</span>
+                    </button>
+                    <button class="btn btn-danger" onclick="clearAlerts()">
+                        <i class="fas fa-trash"></i>
+                        Clear Alerts
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Socket.IO
+        const socket = io();
+        const DateTime = luxon.DateTime;
+
+        // Chart Configuration
+        const activityChart = new Chart(
+            document.getElementById('activityChart').getContext('2d'),
+            {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Packets/sec',
+                            data: [],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Deauth Frames',
+                            data: [],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#cbd5e1',
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(30, 41, 59, 0.9)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            borderColor: '#475569',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(71, 85, 105, 0.3)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(71, 85, 105, 0.3)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        }
+                    }
+                }
+            }
+        );
+
+        // State management
+        let systemArmed = true;
+        let alertHistory = [];
+        let maxChartPoints = 60;
+        let chartData = {
+            packets: [],
+            deauth: [],
+            beacon: [],
+            probe: []
+        };
+
+        // UI Update Functions
+        function updateStats(stats) {
+            document.getElementById('statPackets').textContent = stats.packets || 0;
+            document.getElementById('statDeauth').textContent = stats.deauth || 0;
+            document.getElementById('statBeacon').textContent = stats.beacon || 0;
+            document.getElementById('statProbe').textContent = stats.probe || 0;
+            
+            // Update network info
+            document.getElementById('deviceCount').textContent = stats.devices || 0;
+            document.getElementById('signalStrength').textContent = `${stats.rssi || 0} dBm`;
+            document.getElementById('targetBeacons').textContent = stats.target_beacon || 0;
+            document.getElementById('lastUpdate').textContent = 'Just now';
+            
+            // Update chart
+            const time = DateTime.now().toFormat('HH:mm:ss');
+            
+            chartData.packets.push(stats.packets || 0);
+            chartData.deauth.push(stats.deauth || 0);
+            
+            if (chartData.packets.length > maxChartPoints) {
+                chartData.packets.shift();
+                chartData.deauth.shift();
+                activityChart.data.labels.shift();
+            }
+            
+            activityChart.data.labels.push(time);
+            activityChart.data.datasets[0].data = chartData.packets;
+            activityChart.data.datasets[1].data = chartData.deauth;
+            activityChart.update('none');
+        }
+
+        function updateNetworkInfo(network) {
+            document.getElementById('networkName').textContent = network.ssid || 'Unknown Network';
+            document.getElementById('networkStatus').innerHTML = `
+                <i class="fas fa-wifi"></i>
+                <span>Network: ${network.ssid || 'Unknown'}</span>
+            `;
+        }
+
+        function addAlert(alert) {
+            const alertList = document.getElementById('alertList');
+            
+            // Remove placeholder if exists
+            const placeholder = document.querySelector('.alert-placeholder');
+            if (placeholder) {
+                alertList.removeChild(placeholder);
+            }
+            
+            // Create alert element
+            const alertElement = document.createElement('div');
+            alertElement.className = `alert-item ${alert.attack.toLowerCase().replace('_', '-')}`;
+            
+            const time = alert.timestamp ? 
+                DateTime.fromMillis(alert.timestamp).toLocaleString(DateTime.DATETIME_SHORT) : 
+                DateTime.now().toLocaleString(DateTime.DATETIME_SHORT);
+            
+            alertElement.innerHTML = `
+                <div class="alert-header">
+                    <span class="alert-type">${alert.attack}</span>
+                    <span class="alert-time">${time}</span>
+                </div>
+                <div class="alert-details">
+                    <span><i class="fas fa-project-diagram"></i> Packets: ${alert.packets || 0}</span>
+                    <span><i class="fas fa-user-slash"></i> Deauth: ${alert.deauth || 0}</span>
+                    <span><i class="fas fa-broadcast-tower"></i> Beacon: ${alert.beacon || 0}</span>
+                    <span><i class="fas fa-search"></i> Probe: ${alert.probe || 0}</span>
+                </div>
+                ${alert.details ? `<div style="margin-top: 8px; font-size: 13px; color: var(--text-muted);">${alert.details}</div>` : ''}
+            `;
+            
+            // Add pulse animation
+            alertElement.classList.add('alert-pulse');
+            setTimeout(() => {
+                alertElement.classList.remove('alert-pulse');
+            }, 500);
+            
+            // Add to beginning of list
+            alertList.insertBefore(alertElement, alertList.firstChild);
+            
+            // Update alert count
+            alertHistory.unshift(alert);
+            document.getElementById('alertCount').textContent = alertHistory.length;
+            
+            // Play alert sound if armed
+            if (systemArmed) {
+                playAlertSound();
+            }
+        }
+
+        function playAlertSound() {
+            const audio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==');
+            audio.volume = 0.3;
+            audio.play().catch(e => console.log('Audio play failed:', e));
+        }
+
+        function updateSystemStatus(armed) {
+            systemArmed = armed;
+            const systemStatus = document.getElementById('systemStatus');
+            const armButton = document.getElementById('armButton');
+            
+            if (armed) {
+                systemStatus.className = 'status-badge armed';
+                systemStatus.innerHTML = `<i class="fas fa-lock"></i><span>System: Armed</span>`;
+                armButton.innerHTML = `<i class="fas fa-lock-open"></i><span>Disarm System</span>`;
+                armButton.className = 'btn btn-danger';
+            } else {
+                systemStatus.className = 'status-badge disarmed';
+                systemStatus.innerHTML = `<i class="fas fa-lock-open"></i><span>System: Disarmed</span>`;
+                armButton.innerHTML = `<i class="fas fa-lock"></i><span>Arm System</span>`;
+                armButton.className = 'btn btn-primary';
+            }
+        }
+
+        // Control Functions
+        async function toggleArm() {
+            try {
+                const response = await fetch('/api/system/arm', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ armed: !systemArmed })
+                });
+                
+                const data = await response.json();
+                updateSystemStatus(data.armed);
+                
+                // Show notification
+                showNotification(`System ${data.armed ? 'armed' : 'disarmed'}`, data.armed ? 'warning' : 'info');
+            } catch (error) {
+                console.error('Failed to toggle arm:', error);
+                showNotification('Failed to update system status', 'error');
+            }
+        }
+
+        async function clearAlerts() {
+            try {
+                const response = await fetch('/api/alerts/clear', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                if (data.cleared) {
+                    alertHistory = [];
+                    document.getElementById('alertList').innerHTML = `
+                        <div class="alert-placeholder" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                            <i class="fas fa-check-circle" style="font-size: 48px; margin-bottom: 20px; opacity: 0.5;"></i>
+                            <p>No alerts detected. All systems normal.</p>
+                        </div>
+                    `;
+                    document.getElementById('alertCount').textContent = '0';
+                    showNotification('All alerts cleared', 'success');
+                }
+            } catch (error) {
+                console.error('Failed to clear alerts:', error);
+                showNotification('Failed to clear alerts', 'error');
+            }
+        }
+
+        function resetChart() {
+            chartData = {
+                packets: [],
+                deauth: [],
+                beacon: [],
+                probe: []
+            };
+            activityChart.data.labels = [];
+            activityChart.data.datasets[0].data = [];
+            activityChart.data.datasets[1].data = [];
+            activityChart.update();
+            showNotification('Chart reset', 'info');
+        }
+
+        function showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                border-radius: 10px;
+                background: ${type === 'error' ? '#ef4444' : type === 'success' ? '#10b981' : type === 'warning' ? '#f59e0b' : '#3b82f6'};
+                color: white;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+                box-shadow: var(--shadow-lg);
+            `;
+            
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'error' ? 'exclamation-circle' : type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>
+                <span style="margin-left: 10px;">${message}</span>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+            
+            // Add CSS for animations
+            if (!document.getElementById('notification-styles')) {
+                const style = document.createElement('style');
+                style.id = 'notification-styles';
+                style.textContent = `
+                    @keyframes slideIn {
+                        from { transform: translateX(100%); opacity: 0; }
+                        to { transform: translateX(0); opacity: 1; }
+                    }
+                    @keyframes slideOut {
+                        from { transform: translateX(0); opacity: 1; }
+                        to { transform: translateX(100%); opacity: 0; }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+
+        // Socket.IO Event Handlers
+        socket.on('connect', () => {
+            document.getElementById('serverStatus').className = 'status-badge connected';
+            document.getElementById('serverStatus').innerHTML = `
+                <i class="fas fa-server"></i>
+                <span>Server: Connected</span>
+            `;
+            showNotification('Connected to server', 'success');
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('serverStatus').className = 'status-badge disconnected';
+            document.getElementById('serverStatus').innerHTML = `
+                <i class="fas fa-server"></i>
+                <span>Server: Disconnected</span>
+            `;
+            showNotification('Disconnected from server', 'error');
+        });
+
+        socket.on('system:init', (data) => {
+            updateSystemStatus(data.armed);
+            updateNetworkInfo(data.network);
+            updateStats(data.stats);
+            
+            if (data.alertsCount > 0) {
+                // Load initial alerts
+                fetch('/api/alerts?limit=20')
+                    .then(res => res.json())
+                    .then(data => {
+                        data.alerts.forEach(alert => addAlert(alert));
+                    });
+            }
+        });
+
+        socket.on('system:arm', (armed) => {
+            updateSystemStatus(armed);
+        });
+
+        socket.on('stats:update', (stats) => {
+            updateStats(stats);
+        });
+
+        socket.on('network:update', (network) => {
+            updateNetworkInfo(network);
+        });
+
+        socket.on('alert:new', (alert) => {
+            addAlert(alert);
+            showNotification(`New ${alert.attack} detected!`, 'warning');
+        });
+
+        socket.on('alerts:recent', (alerts) => {
+            alerts.forEach(alert => addAlert(alert));
+        });
+
+        socket.on('heartbeat', (data) => {
+            // Update last connection time
+            const lastUpdate = DateTime.fromMillis(data.timestamp).toRelative();
+            document.getElementById('lastUpdate').textContent = lastUpdate;
+        });
+
+        // Initial load
+        window.addEventListener('load', () => {
+            // Load initial data
+            fetch('/api/system/status')
+                .then(res => res.json())
+                .then(data => {
+                    updateSystemStatus(data.armed);
+                    updateStats(data.liveStats);
+                    
+                    if (data.network) {
+                        updateNetworkInfo({ ssid: data.network });
+                    }
+                    
+                    // Load alerts
+                    return fetch('/api/alerts?limit=20');
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.alerts && data.alerts.length > 0) {
+                        data.alerts.forEach(alert => addAlert(alert));
+                    }
+                })
+                .catch(error => {
+                    console.error('Initial load failed:', error);
+                    showNotification('Failed to load initial data', 'error');
+                });
+        });
+
+        // Export alerts function
+        window.exportAlerts = function() {
+            const dataStr = JSON.stringify(alertHistory, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `wifi-ids-alerts-${DateTime.now().toFormat('yyyy-MM-dd-HHmm')}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showNotification('Alerts exported successfully', 'success');
+        };
+    </script>
+</body>
+</html>
