@@ -86,6 +86,9 @@ Monitors excessive probe request frames that could indicate reconnaissance or de
 
 ---
 
+## Project Structure
+
+```text
 ESP32-WiFi-IDS/
 │
 ├── esp.ino              # ESP32 IDS firmware
@@ -96,9 +99,7 @@ ESP32-WiFi-IDS/
 ├── package.json         # Node.js dependencies
 ├── package-lock.json
 └── README.md
-
----
-
+```
 ## Dashboard Features
 
 - Live attack detection
