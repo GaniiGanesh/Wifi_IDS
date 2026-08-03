@@ -86,34 +86,16 @@ Monitors excessive probe request frames that could indicate reconnaissance or de
 
 ---
 
-## Project Structure
-
-```
-wifi-ids/
+ESP32-WiFi-IDS/
 │
-├── esp32/
-│   ├── wifi_ids.ino
-│   └── config.h
-│
-├── backend/
-│   ├── server.js
-│   ├── routes/
-│   ├── controllers/
-│   ├── package.json
-│   └── logs/
-│
-├── frontend/
-│   ├── index.html
-│   ├── css/
-│   ├── js/
-│   └── assets/
-│
-├── screenshots/
-│
-├── README.md
-│
-└── LICENSE
-```
+├── esp.ino              # ESP32 IDS firmware
+├── server.ino           # ESP32 web server / communication module
+├── index.js             # Node.js backend server
+├── index.html           # Web dashboard
+├── alerts.json          # Attack log storage
+├── package.json         # Node.js dependencies
+├── package-lock.json
+└── README.md
 
 ---
 
